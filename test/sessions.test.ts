@@ -56,6 +56,8 @@ test('calibra el catálogo comparando ISK real y estimado por anomalía', () => 
       id: 's1',
       ship: 'Myrmidon',
       system: '67Y-NR',
+      systemId: 30000791,
+      security: -0.2,
       anomaly: 'Angel Forsaken Hub',
       expectedIskPerHour: 100_000_000,
       startedAt: '2026-01-01T00:00:00.000Z',
@@ -78,6 +80,13 @@ test('calibra el catálogo comparando ISK real y estimado por anomalía', () => 
   assert.equal(cal.expectedIskPerHour, 100_000_000);
   assert.equal(cal.byAnomaly[0]?.anomaly, 'Angel Forsaken Hub');
   assert.equal(cal.byAnomaly[0]?.factor, 0.6);
+  assert.equal(cal.bySystem[0]?.system, '67Y-NR');
+  assert.equal(cal.bySystem[0]?.security, -0.2);
+  assert.equal(cal.bySystem[0]?.factor, 0.6);
+  assert.equal(cal.bySecurity[0]?.space, 'null');
+  assert.equal(cal.bySecurity[0]?.factor, 0.6);
+  assert.equal(cal.evolution.length, 1);
+  assert.equal(cal.evolution[0]?.cumulativeFactor, 0.6);
 });
 
 test('no permite dos sesiones activas a la vez', () => {

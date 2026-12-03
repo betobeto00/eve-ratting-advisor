@@ -24,6 +24,7 @@ import {
   loadAuth,
   logout,
 } from './auth.ts';
+import { getCatalogFactor, resetCatalogFactor, setCatalogFactor } from './calibration.ts';
 import { CORE_SCOPES, PORT, PUBLIC_DIR, REDIRECT_URI, SCOPES, env } from './env.ts';
 import { flushCache, setTokenProvider, universeStatus } from './esi.ts';
 import { forgetFit, importFitText, storedFits } from './fits.ts';
@@ -220,7 +221,7 @@ interface ShipComparison {
 }
 
 /** Compara todas las naves del hangar con la mejor anomalía de cada una. */
-function compareShips(options: ShipOption[], profile: Profile): ShipComparison[] {
+function compareShips(options: ShipOption[], profile: Profile, iskFactor = 1): ShipComparison[] {
   const rank: Record<FitVerdict, number> = { yes: 2, tight: 1, no: 0 };
   return options
     .map((option) => {
@@ -231,6 +232,7 @@ function compareShips(options: ShipOption[], profile: Profile): ShipComparison[]
         shipName: option.name,
         shipTank: option.items.length ? option.tank : null,
         limit: 1,
+        iskFactor,
       });
       return {
         name: option.name,
@@ -251,6 +253,7 @@ function compareShips(options: ShipOption[], profile: Profile): ShipComparison[]
 
 async function recommendationPayload(profile: Profile, requestedShip: string | null) {
   const options = shipOptions(profile);
+  const iskFactor = getCatalogFactor();
   if (!options.length) {
     return {
       system: {
@@ -262,6 +265,7 @@ async function recommendationPayload(profile: Profile, requestedShip: string | n
       ship: null,
       anomalies: [],
       calib: profile.journal,
+      catalogFactor: iskFactor,
       note:
         'No encontré naves en tu hangar ni una nave activa. Necesitas el scope de assets y estar en una nave (no en una cápsula).',
       missingScopes: profile.missingScopes,
@@ -276,6 +280,7 @@ async function recommendationPayload(profile: Profile, requestedShip: string | n
     power: selected.power,
     shipName: selected.name,
     shipTank: selected.items.length ? selected.tank : null,
+    iskFactor,
   });
 
   const notes = [reco.note];
@@ -311,8 +316,9 @@ async function recommendationPayload(profile: Profile, requestedShip: string | n
       modules: selected.items.length,
     },
     anomalies: reco.sites,
-    compare: compareShips(options, profile),
+    compare: compareShips(options, profile, iskFactor),
     calib: profile.journal,
+    catalogFactor: iskFactor,
     note: notes.join(' '),
     missingScopes: profile.missingScopes,
   };
@@ -399,6 +405,11 @@ const server = http.createServer(async (req, res) => {
         character: auth?.characterId ? { id: auth.characterId, name: auth.characterName } : null,
         scopes: auth?.scopes ? auth.scopes.split(' ') : [],
         porthint: `Añade ${REDIRECT_URI} como Callback URL en developers.eveonline.com`,
+        catalogFactor: getCatalogFactor(),
+        donate: {
+          url: env.DONATE_URL || '',
+          label: env.DONATE_LABEL || 'Invítame una cerveza',
+        },
         universe: await universeStatus(),
       });
     }
@@ -439,6 +450,7 @@ const server = http.createServer(async (req, res) => {
         rawSpace === 'high' || rawSpace === 'low' || rawSpace === 'null' ? rawSpace : null;
       const rawFaction = url.searchParams.get('faction');
       const faction: PirateFaction | null = isPirateFaction(rawFaction) ? rawFaction : null;
+      const iskFactor = getCatalogFactor();
 
       let nearby: Awaited<ReturnType<typeof nearbySystems>> = [];
       if (profile.location.systemId) {
@@ -452,6 +464,7 @@ const server = http.createServer(async (req, res) => {
             maxSystems: 60,
             space,
             faction,
+            iskFactor,
           });
         } catch (err) {
           log(`sistemas cercanos: ${err instanceof Error ? err.message : String(err)}`);
@@ -462,12 +475,34 @@ const server = http.createServer(async (req, res) => {
         ship: { name: selected.name, power: selected.power, group: selected.group },
         nearby,
         filters: { hops, space, faction },
+        catalogFactor: iskFactor,
       });
     }
 
     if (route === '/api/sessions' && req.method === 'GET') {
       if (!loadAuth()?.characterId) return json(res, 401, { error: 'No hay sesión. Entra con EVE.' });
-      return json(res, 200, sessionPayload());
+      return json(res, 200, { ...sessionPayload(), catalogFactor: getCatalogFactor() });
+    }
+
+    if (route === '/api/calibration/apply' && req.method === 'POST') {
+      if (!loadAuth()?.characterId) return json(res, 401, { error: 'No hay sesión. Entra con EVE.' });
+      const body = await readBody(req);
+      const payload = sessionPayload();
+      let factor = Number(body.factor);
+      if (!Number.isFinite(factor) || factor <= 0) {
+        if (!payload.calibration.samples || payload.calibration.factor === null) {
+          return json(res, 400, { error: 'Todavía no hay sesiones con journal para calcular un factor.' });
+        }
+        factor = payload.calibration.factor;
+      }
+      const applied = setCatalogFactor(factor);
+      return json(res, 200, { factor: applied, catalogFactor: applied, ...payload });
+    }
+
+    if (route === '/api/calibration/reset' && req.method === 'POST') {
+      if (!loadAuth()?.characterId) return json(res, 401, { error: 'No hay sesión. Entra con EVE.' });
+      const factor = resetCatalogFactor();
+      return json(res, 200, { factor, catalogFactor: factor, ...sessionPayload() });
     }
 
     if (route === '/api/sessions/start' && req.method === 'POST') {
@@ -501,17 +536,21 @@ const server = http.createServer(async (req, res) => {
       const session = startSession({
         ship: selected.name,
         system: profile.location.system ?? '—',
+        systemId: profile.location.systemId,
+        security: profile.location.security,
         anomaly: anomaly.name,
+        // Guardamos la estimación base (sin factor) para que la calibración no
+        // se realimente con sus propias correcciones.
         expectedIskPerHour: anomaly.iskPerHour[1],
       });
-      return json(res, 200, { session, ...sessionPayload() });
+      return json(res, 200, { session, catalogFactor: getCatalogFactor(), ...sessionPayload() });
     }
 
     if (route === '/api/sessions/tick' && req.method === 'POST') {
       if (!loadAuth()?.characterId) return json(res, 401, { error: 'No hay sesión. Entra con EVE.' });
       const body = await readBody(req);
       const id = typeof body.id === 'string' ? body.id : null;
-      return json(res, 200, { session: addTick(id), ...sessionPayload() });
+      return json(res, 200, { session: addTick(id), catalogFactor: getCatalogFactor(), ...sessionPayload() });
     }
 
     if (route === '/api/sessions/stop' && req.method === 'POST') {
@@ -533,7 +572,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       const session = stopSession(target.id, journal);
-      return json(res, 200, { session, ...sessionPayload() });
+      return json(res, 200, { session, catalogFactor: getCatalogFactor(), ...sessionPayload() });
     }
 
     if (route === '/api/fits' && (req.method === 'GET' || req.method === 'POST')) {

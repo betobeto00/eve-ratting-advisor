@@ -128,6 +128,7 @@ export async function nearbySystems(opts: {
   power: number;
   shipName?: string | null;
   shipTank?: string | null;
+  iskFactor?: number;
 }): Promise<NearbySystem[]> {
   const hops = Math.min(5, Math.max(1, opts.hops ?? 3));
   const maxSystems = Math.min(60, Math.max(1, opts.maxSystems ?? 36));
@@ -165,6 +166,7 @@ export async function nearbySystems(opts: {
       shipName: opts.shipName,
       shipTank: opts.shipTank,
       limit: 12,
+      iskFactor: opts.iskFactor,
     });
     const best = reco.sites[0] ?? null;
     return {

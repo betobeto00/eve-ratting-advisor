@@ -32,8 +32,9 @@ eligiendo la anomalía en el probe scanner y volando.
   cada tick de bounty (20 min) y termínala. Al cerrar, lee el wallet journal de esa
   ventana y calcula el ISK/h real de la sesión.
 - **Calibración del catálogo**: compara el ISK/h real de tus sesiones con el estimado
-  de cada anomalía y muestra un factor global y otro por anomalía. Así ves si el
-  catálogo está estimando de más o de menos con tu forma real de rattear.
+  de cada anomalía y muestra un factor global, por anomalía, por sistema, por seguridad
+  y su evolución sesión a sesión. Puedes aplicar el factor a todas las estimaciones
+  (con un botón) o quitarlo para volver al catálogo base.
 - **Comparador de naves**: cruza todas las naves del hangar y muestra la mejor anomalía
   compatible, el ISK/h estimado y el tiempo de cada una. Pulsa una fila para cambiar
   la nave seleccionada.
@@ -116,7 +117,7 @@ poder = poder del casco + bonus de la nave + calidad del fit
 ```bash
 npm install      # solo para typecheck
 npm run check    # tsc --noEmit
-npm test         # node --test (20 tests: catálogo, fits, journal, cercanos, sesiones y calibración)
+npm test         # node --test (22 tests: catálogo, fits, journal, cercanos, sesiones, factor y calibración)
 ```
 
 ## Privacidad
@@ -129,10 +130,38 @@ npm test         # node --test (20 tests: catálogo, fits, journal, cercanos, se
   terceros, solo nave, sistema, anomalía, horas y ticks.
 - No hay LLM ni se envía nada a terceros.
 
-## Invítame una cerveza
+## Donaciones
 
-Si esta app te ahorra tiempo o ISK, puedes invitarme una cerveza por PayPal:
+El botón **PayPal Donate** no está disponible para cuentas/organizaciones de
+Venezuela: PayPal responde “Las donaciones no son compatibles en el país de esta
+organización”. Ese enlace se quitó para no publicar uno roto.
 
-**[bohorquez00@gmail.com](https://www.paypal.com/donate/?business=bohorquez00%40gmail.com&currency_code=USD)**
+Opciones investigadas para Venezuela (2026):
+
+1. **PayPal.Me** — la ayuda oficial de PayPal Venezuela dice que está abierto a
+   cuentas personales y de empresa; las cuentas business solo aceptan bienes y
+   servicios. Es la sustitución más directa del botón Donate.
+2. **Ko-fi + PayPal** — Ko-fi no cobra por crear la página y paga directo a tu
+   PayPal; no necesitas Stripe. Útil si PayPal ya puede recibir pagos.
+3. **Patreon + PayPal** — Patreon lista Venezuela entre los países con payout por
+   PayPal. Tiene comisión de plataforma y está pensado para suscripciones.
+4. **Binance Pay / USDT** — funciona entre fronteras, pero es cripto: hay volatilidad,
+   comisiones de red y responsabilidad de custodiar la wallet. Solo si te sientes
+   cómodo con eso.
+
+No son viables para Venezuela: **Buy Me a Coffee** y **GitHub Sponsors**, porque
+pagan con Stripe Connect y Venezuela no está en la lista de Stripe.
+
+Para activar el enlace en la app, pon una URL que ya hayas probado en `.env`:
+
+```env
+DONATE_URL=https://paypal.me/TU_USUARIO
+DONATE_LABEL=Invítame una cerveza
+```
+
+También sirve `https://ko-fi.com/TU_USUARIO` o `https://www.patreon.com/TU_USUARIO`.
+Si `DONATE_URL` queda vacío, el pie no muestra ningún enlace. La cuenta PayPal del
+proyecto es `bohorquez00@gmail.com`; no publiques un botón de donación hasta probarlo
+con una donación pequeña.
 
 ¡Gracias! 🍺

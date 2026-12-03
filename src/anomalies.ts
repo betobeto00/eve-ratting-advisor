@@ -85,6 +85,8 @@ export interface RecommendationResult {
   space: SpaceClass | null;
   sites: AnomalyRecommendation[];
   note: string;
+  /** Factor aplicado a las cifras de ISK (1 = catálogo sin calibrar). */
+  iskFactor: number;
 }
 
 interface FactionInfo {
@@ -578,9 +580,13 @@ export function recommendAnomalies(opts: {
   shipName?: string | null;
   shipTank?: string | null;
   limit?: number;
+  /** Multiplica bounty/loot e ISK/h; se usa para calibrar con sesiones reales. */
+  iskFactor?: number;
 }): RecommendationResult {
   const faction = opts.faction ?? pirateFactionForRegion(opts.region);
   const space = spaceClass(opts.security);
+  const iskFactor =
+    Number.isFinite(opts.iskFactor) && (opts.iskFactor ?? 0) > 0 ? (opts.iskFactor as number) : 1;
 
   let pool = ANOMALIES.filter((site) => !space || site.space.includes(space));
   if (faction) {
@@ -615,8 +621,8 @@ export function recommendAnomalies(opts: {
       Math.round(site.minutes[1] * speed),
     ];
     const totalIsk: [number, number] = [
-      site.bounty[0] + site.loot[0],
-      site.bounty[1] + site.loot[1],
+      Math.round((site.bounty[0] + site.loot[0]) * iskFactor),
+      Math.round((site.bounty[1] + site.loot[1]) * iskFactor),
     ];
     const iskPerHour: [number, number] = [
       Math.round(totalIsk[0] / (Math.max(1, minutes[1]) / 60)),
@@ -661,6 +667,9 @@ export function recommendAnomalies(opts: {
   parts.push(
     'ISK estimado antes de ESS, impuestos y modificador de bounty del sistema; no incluye drops raros. Las cifras son orientativas.',
   );
+  if (iskFactor !== 1) {
+    parts.push(`Estimaciones ajustadas por tu factor de calibración: ${iskFactor}×.`);
+  }
 
-  return { faction, space, sites: limited, note: parts.join(' ') };
+  return { faction, space, sites: limited, note: parts.join(' '), iskFactor };
 }

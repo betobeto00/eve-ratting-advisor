@@ -96,6 +96,24 @@ test('sin facción inferida muestra tipos genéricos', () => {
   assert.ok(r.sites.some((s) => s.name.includes('cualquier facción')));
 });
 
+test('el factor de calibración escala el ISK sin cambiar la compatibilidad', () => {
+  const base = recommendAnomalies({ security: -0.2, region: 'Insmother', power: 5.4, shipName: 'Gila' });
+  const half = recommendAnomalies({
+    security: -0.2,
+    region: 'Insmother',
+    power: 5.4,
+    shipName: 'Gila',
+    iskFactor: 0.6,
+  });
+  const a = base.sites[0]!;
+  const b = half.sites[0]!;
+  assert.equal(b.fit, a.fit);
+  assert.equal(b.iskPerHour[0], Math.round(a.iskPerHour[0] * 0.6));
+  assert.equal(b.iskPerHour[1], Math.round(a.iskPerHour[1] * 0.6));
+  assert.equal(half.iskFactor, 0.6);
+  assert.match(half.note, /factor de calibración/);
+});
+
 test('una nave sin fit no llega a un Hub', () => {
   const r = recommendAnomalies({ security: -0.2, region: 'Insmother', power: 3.0 });
   const hub = r.sites.find((s) => s.name === 'Angel Hub');

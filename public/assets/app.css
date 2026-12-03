@@ -150,6 +150,15 @@ input[type="file"] { color: var(--dim); font-size: 12px; max-width: 220px; }
 .calibstrip .k { display: block; }
 .calibstrip b { font-size: 14px; }
 .calnote { margin: 8px 0 10px; }
+.calibactions {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  flex-wrap: wrap; margin: 10px 0 12px;
+}
+.calibactive { font-size: 12px; color: var(--dim); }
+.calibactive .k { display: inline; margin-right: 6px; }
+.calibbuttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.calibtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 8px; }
+.calibtabs .btn.primary { color: #201503; }
 .footer {
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line);
@@ -168,5 +177,6 @@ input[type="file"] { color: var(--dim); font-size: 12px; max-width: 220px; }
   .sessiongrid { grid-template-columns: 1fr; }
   .sessionstats { grid-template-columns: repeat(2, 1fr); }
   .calibstrip { grid-template-columns: repeat(2, 1fr); }
+  .calibactions { align-items: flex-start; flex-direction: column; }
   .timer { font-size: 24px; }
 }

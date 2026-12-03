@@ -91,6 +91,21 @@ function renderBanners(st) {
   $('banners').innerHTML = out.join('');
 }
 
+function renderDonate(st) {
+  const link = $('donateLink');
+  if (!link) return;
+  const url = st?.donate?.url;
+  if (!url || !/^https?:\/\//i.test(String(url))) {
+    link.hidden = true;
+    link.removeAttribute('href');
+    link.textContent = '';
+    return;
+  }
+  link.href = String(url);
+  link.textContent = '🍺 ' + (st.donate.label || 'Invítame una cerveza');
+  link.hidden = false;
+}
+
 async function loadStatus() {
   const st = await api('/api/status', { timeoutMs: 30_000 });
   state.status = st;
@@ -103,6 +118,7 @@ async function loadStatus() {
   $('refreshBtn').hidden = !st.loggedIn;
   renderUniverse(st);
   renderBanners(st);
+  renderDonate(st);
   return st;
 }
 
@@ -118,7 +134,9 @@ function fitBadge(fit) {
 }
 
 function securityBadge(system) {
-  const sec = Number(system?.security);
+  const raw = system?.security;
+  if (raw === null || raw === undefined) return '<span class="badge">seguridad ?</span>';
+  const sec = Number(raw);
   if (!Number.isFinite(sec)) return '<span class="badge">seguridad ?</span>';
   const cls = sec >= 0.5 ? 'b-low' : sec >= 0.1 ? 'b-mid' : 'b-high';
   return `<span class="badge ${cls}">${sec.toFixed(2)}</span>`;
@@ -378,12 +396,105 @@ function startSessionClock(active) {
   state.tickTimer = setInterval(tick, 1000);
 }
 
+const factorText = (factor) => {
+  const value = factor === null || factor === undefined ? NaN : Number(factor);
+  return Number.isFinite(value) ? (Math.round(value * 100) / 100).toFixed(2) + '×' : '—';
+};
+
+function factorBadge(factor) {
+  const value = factor === null || factor === undefined ? NaN : Number(factor);
+  const cls = !Number.isFinite(value)
+    ? 'b-mid'
+    : value < 0.7 || value > 1.4
+      ? 'b-high'
+      : value >= 0.9 && value <= 1.1
+        ? 'b-low'
+        : 'b-mid';
+  return `<span class="badge ${cls}">${factorText(value)}</span>`;
+}
+
+function spaceText(space) {
+  return space === 'high' ? 'highsec' : space === 'low' ? 'lowsec' : space === 'null' ? 'nullsec' : 'sin dato';
+}
+
+function calibrationTable(cal, view) {
+  if (!cal || !cal.samples) {
+    return '<div class="empty">Termina una sesión con ticks reales para empezar a calibrar.</div>';
+  }
+  if (view === 'system') {
+    const rows = (cal.bySystem || [])
+      .map(
+        (s) => `<tr>
+          <td><div class="aname">${esc(s.system)}</div><div class="sub">${spaceText(s.space)}</div></td>
+          <td>${securityBadge({ security: s.security })}</td>
+          <td class="num">${s.sessions}</td>
+          <td class="num">${pct(s.hours)} h</td>
+          <td class="num">${s.realIskPerHour === null ? '—' : isk(s.realIskPerHour)}</td>
+          <td class="num">${s.expectedIskPerHour === null ? '—' : isk(s.expectedIskPerHour)}</td>
+          <td>${factorBadge(s.factor)}</td>
+        </tr>`,
+      )
+      .join('');
+    return `<div class="tablewrap"><table class="htable"><thead><tr><th>Sistema</th><th>Seguridad</th><th>Sesiones</th><th>Horas</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (view === 'security') {
+    const rows = (cal.bySecurity || [])
+      .map(
+        (s) => `<tr>
+          <td><div class="aname">${spaceText(s.space)}</div></td>
+          <td class="num">${s.sessions}</td>
+          <td class="num">${pct(s.hours)} h</td>
+          <td class="num">${s.realIskPerHour === null ? '—' : isk(s.realIskPerHour)}</td>
+          <td class="num">${s.expectedIskPerHour === null ? '—' : isk(s.expectedIskPerHour)}</td>
+          <td>${factorBadge(s.factor)}</td>
+        </tr>`,
+      )
+      .join('');
+    return `<div class="tablewrap"><table class="htable"><thead><tr><th>Seguridad</th><th>Sesiones</th><th>Horas</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  if (view === 'evolution') {
+    const rows = (cal.evolution || [])
+      .map(
+        (s) => `<tr>
+          <td>${shortDateTime(s.startedAt)}</td>
+          <td><div class="aname">${esc(s.anomaly)}</div><div class="sub">${esc(s.ship)} · ${esc(s.system)}</div></td>
+          <td class="num">${s.realIskPerHour === null ? '—' : isk(s.realIskPerHour)}</td>
+          <td class="num">${s.expectedIskPerHour === null ? '—' : isk(s.expectedIskPerHour)}</td>
+          <td>${factorBadge(s.factor)}</td>
+          <td>${factorBadge(s.cumulativeFactor)}</td>
+        </tr>`,
+      )
+      .join('');
+    return `<div class="tablewrap"><table class="htable"><thead><tr><th>Inicio</th><th>Sesión</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th><th>Acumulado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  const rows = (cal.byAnomaly || [])
+    .map(
+      (a) => `<tr>
+        <td><div class="aname">${esc(a.anomaly)}</div><div class="sub">${a.sessions} sesión(es) · ${pct(a.hours)} h</div></td>
+        <td class="num">${a.realIskPerHour === null ? '—' : isk(a.realIskPerHour)}</td>
+        <td class="num">${a.expectedIskPerHour === null ? '—' : isk(a.expectedIskPerHour)}</td>
+        <td>${factorBadge(a.factor)}</td>
+      </tr>`,
+    )
+    .join('');
+  return `<div class="tablewrap"><table class="htable"><thead><tr><th>Anomalía</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
 function renderSessions(payload) {
   state.sessions = payload;
   const active = payload?.active;
   const sessions = Array.isArray(payload?.sessions) ? payload.sessions : [];
   const byShip = Array.isArray(payload?.byShip) ? payload.byShip : [];
   const cal = payload?.calibration;
+  const catalogFactor = Number.isFinite(Number(payload?.catalogFactor))
+    ? Number(payload.catalogFactor)
+    : Number.isFinite(Number(state.catalogFactor))
+      ? Number(state.catalogFactor)
+      : 1;
+  state.catalogFactor = catalogFactor;
+  const calView = ['anomaly', 'system', 'security', 'evolution'].includes(state.calibView)
+    ? state.calibView
+    : 'anomaly';
 
   let activeHtml = '';
   if (active) {
@@ -453,31 +564,6 @@ function renderSessions(payload) {
     .join('');
 
   const calFactor = cal?.factor === null || cal?.factor === undefined ? NaN : Number(cal.factor);
-  const calCls = !Number.isFinite(calFactor)
-    ? 'b-mid'
-    : calFactor < 0.7 || calFactor > 1.4
-      ? 'b-high'
-      : calFactor >= 0.9 && calFactor <= 1.1
-        ? 'b-low'
-        : 'b-mid';
-  const calRows = (Array.isArray(cal?.byAnomaly) ? cal.byAnomaly : [])
-    .map((a) => {
-      const factor = a.factor === null || a.factor === undefined ? NaN : Number(a.factor);
-      const cls = !Number.isFinite(factor)
-        ? 'b-mid'
-        : factor < 0.7 || factor > 1.4
-          ? 'b-high'
-          : factor >= 0.9 && factor <= 1.1
-            ? 'b-low'
-            : 'b-mid';
-      return `<tr>
-        <td><div class="aname">${esc(a.anomaly)}</div><div class="sub">${a.sessions} sesión(es) · ${pct(a.hours)} h</div></td>
-        <td class="num">${a.realIskPerHour === null ? '—' : isk(a.realIskPerHour)}</td>
-        <td class="num">${a.expectedIskPerHour === null ? '—' : isk(a.expectedIskPerHour)}</td>
-        <td><span class="badge ${cls}">${a.factor === null ? '—' : pct(a.factor) + '×'}</span></td>
-      </tr>`;
-    })
-    .join('');
   const calHint =
     cal?.samples > 0 && Number.isFinite(calFactor)
       ? calFactor < 0.9
@@ -486,17 +572,43 @@ function renderSessions(payload) {
           ? 'El catálogo está estimando por debajo de tus sesiones reales.'
           : 'El catálogo está en línea con tus sesiones reales.'
       : 'Aún no hay suficientes sesiones con journal para calibrar.';
+  const calTabs = [
+    ['anomaly', 'Por anomalía'],
+    ['system', 'Por sistema'],
+    ['security', 'Por seguridad'],
+    ['evolution', 'Evolución'],
+  ]
+    .map(
+      ([id, label]) =>
+        `<button class="btn small ${calView === id ? 'primary' : ''}" data-calview="${id}">${label}</button>`,
+    )
+    .join('');
+  const activeFactor =
+    catalogFactor === 1
+      ? '<span class="badge b-low">1.00× · sin ajustar</span>'
+      : factorBadge(catalogFactor);
+  const applyLabel = Number.isFinite(calFactor)
+    ? `Aplicar ${factorText(calFactor)} a las estimaciones`
+    : 'Aplicar factor a las estimaciones';
   const calibrationHtml = `
     <div class="calibration">
       <div class="k sectionlabel">Calibración del catálogo con sesiones reales</div>
       <div class="calibstrip">
-        <div><span class="k">Factor global real / estimado</span><b><span class="badge ${calCls}">${cal?.factor === null || cal?.factor === undefined ? '—' : pct(cal.factor) + '×'}</span></b></div>
+        <div><span class="k">Factor global real / estimado</span><b>${factorBadge(cal?.factor)}</b></div>
         <div><span class="k">Muestras</span><b>${Math.round(Number(cal?.samples) || 0)} sesión(es) · ${pct(cal?.hours)} h</b></div>
         <div><span class="k">ISK/h real</span><b>${cal?.realIskPerHour === null || cal?.realIskPerHour === undefined ? '—' : isk(cal.realIskPerHour)}</b></div>
         <div><span class="k">ISK/h estimado</span><b>${cal?.expectedIskPerHour === null || cal?.expectedIskPerHour === undefined ? '—' : isk(cal.expectedIskPerHour)}</b></div>
       </div>
       <p class="muted small calnote">${esc(calHint)} Un factor &lt;1× significa que el catálogo estima de más; &gt;1× que estima de menos. Solo cuentan sesiones cerradas con movimientos de bounty/ESS en el journal.</p>
-      ${calRows ? `<div class="tablewrap"><table class="htable"><thead><tr><th>Anomalía</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th></tr></thead><tbody>${calRows}</tbody></table></div>` : '<div class="empty">Termina una sesión con ticks reales para empezar a calibrar por anomalía.</div>'}
+      <div class="calibactions">
+        <div class="calibactive"><span class="k">Factor activo en las estimaciones</span> ${activeFactor}</div>
+        <div class="calibbuttons">
+          <button class="btn primary" id="applyCalibBtn" ${cal?.samples ? '' : 'disabled'}>${applyLabel}</button>
+          ${catalogFactor === 1 ? '' : '<button class="btn" id="resetCalibBtn">Quitar factor</button>'}
+        </div>
+      </div>
+      <div class="calibtabs">${calTabs}</div>
+      ${calibrationTable(cal, calView)}
     </div>`;
 
   $('sessionBox').innerHTML = `
@@ -521,6 +633,54 @@ function renderSessions(payload) {
   } else {
     stopSessionClock();
     $('startSessionBtn')?.addEventListener('click', () => void beginSession());
+  }
+
+  $('sessionBox').querySelectorAll('[data-calview]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.calibView = button.dataset.calview;
+      renderSessions(state.sessions);
+    });
+  });
+  $('applyCalibBtn')?.addEventListener('click', () => void applyCalibration());
+  $('resetCalibBtn')?.addEventListener('click', () => void resetCalibration());
+}
+
+async function applyCalibration() {
+  if (state.busy) return;
+  const factor = Number(state.sessions?.calibration?.factor);
+  if (!Number.isFinite(factor) || factor <= 0) {
+    toast('Todavía no hay un factor de calibración calculado');
+    return;
+  }
+  setBusy(true);
+  try {
+    const data = await api('/api/calibration/apply', {
+      method: 'POST',
+      body: JSON.stringify({ factor }),
+      timeoutMs: 30_000,
+    });
+    renderSessions(data);
+    await loadAnomalies($('shipSel').value || undefined, true);
+    toast(`Factor ${factorText(data.factor)} aplicado a las estimaciones`);
+  } catch (err) {
+    toast('No se pudo aplicar el factor: ' + err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function resetCalibration() {
+  if (state.busy) return;
+  setBusy(true);
+  try {
+    const data = await api('/api/calibration/reset', { method: 'POST', timeoutMs: 30_000 });
+    renderSessions(data);
+    await loadAnomalies($('shipSel').value || undefined, true);
+    toast('Factor de calibración eliminado: estimaciones base');
+  } catch (err) {
+    toast('No se pudo quitar el factor: ' + err.message);
+  } finally {
+    setBusy(false);
   }
 }
 
