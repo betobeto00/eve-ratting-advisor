@@ -1,0 +1,19 @@
+{
+  "name": "eve-ratting",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asesor personal de anomalías de EVE Online: tu nave, tu hangar y lo que puedes rattear",
+  "scripts": {
+    "start": "node src/server.ts",
+    "check": "tsc --noEmit",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EVE Ratting Advisor</title>
+<link rel="stylesheet" href="/assets/app.css" />
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>EVE <span>RATTING</span> ADVISOR</h1>
+      <div class="muted" id="who">cargando…</div>
+      <div class="muted small" id="universe"></div>
+    </div>
+    <div class="tools">
+      <button class="btn" id="refreshBtn" title="Vuelve a leer ESI y recalcula las recomendaciones">Recargar</button>
+      <button class="btn" id="logoutBtn">Salir</button>
+    </div>
+  </header>
+
+  <div id="banners"></div>
+
+  <section id="login" class="card login" hidden>
+    <h2>Conecta tu personaje</h2>
+    <p class="muted">
+      La app lee tu ubicación, tu nave, tus módulos montados y tus fits guardados
+      con EVE SSO (solo lectura). No escribe nada en el juego y no automatiza nada.
+    </p>
+    <p><a class="btn primary" href="/auth/login">Entrar con EVE</a></p>
+    <p class="muted small">
+      Si CCP devuelve <code>invalid_scope</code>: <a href="/auth/login?core=1">entrar con scopes básicos</a>.
+    </p>
+  </section>
+
+  <main id="app" hidden>
+    <section class="grid stats" id="summary"></section>
+
+    <section class="card">
+      <div class="cardhead">
+        <div>
+          <h2>Tu nave</h2>
+          <div class="muted small">La nave actual se lee de ESI. Las del hangar usan tu mejor fitting guardado.</div>
+        </div>
+      </div>
+      <div class="controls">
+        <label class="f">Nave
+          <select id="shipSel"></select>
+        </label>
+        <div class="shipmeta" id="shipMeta"></div>
+      </div>
+    </section>
+
+    <section class="card" id="bestCard">
+      <h2>Mejor opción ahora</h2>
+      <div id="best"></div>
+    </section>
+
+    <section class="card" id="sessionCard">
+      <div class="cardhead">
+        <div>
+          <h2>Sesión de ratting</h2>
+          <div class="muted small">Marca cada tick de bounty (20 min). Al terminar, el ISK/h se calcula con lo que entró en tu wallet journal durante la sesión.</div>
+        </div>
+      </div>
+      <div id="sessionBox"></div>
+    </section>
+
+    <section class="card" id="compareCard">
+      <div class="cardhead">
+        <div>
+          <h2>Comparar naves del hangar</h2>
+          <div class="muted small">Mejor anomalía compatible y ISK/h estimado de cada nave. Pulsa una fila para seleccionarla.</div>
+        </div>
+      </div>
+      <div id="compareTable"></div>
+    </section>
+
+    <section class="card" id="fitsCard">
+      <div class="cardhead">
+        <div>
+          <h2>Fits importados</h2>
+          <div class="muted small">Pega un fit EFT del portapapeles o el XML del juego. Sirve para estimar mejor las naves del hangar.</div>
+        </div>
+      </div>
+      <div id="fitsList"></div>
+      <details id="fitBox" class="fitbox">
+        <summary>Importar un fit</summary>
+        <textarea id="fitPaste" rows="7" spellcheck="false" placeholder="[Gila, Ratting]&#10;Damage Control II&#10;10MN Afterburner II&#10;…"></textarea>
+        <div class="controls" style="margin-top:10px">
+          <button class="btn" id="fitImportBtn">Importar fit pegado</button>
+          <label class="muted small">o archivo XML:
+            <input type="file" id="fitFile" accept=".xml,text/xml,text/plain" />
+          </label>
+        </div>
+      </details>
+    </section>
+
+    <section class="card">
+      <div class="cardhead">
+        <div>
+          <h2>Anomalías que pueden aparecer</h2>
+          <div class="muted small">Filtradas por la seguridad y la facción pirata de tu región. No sé cuáles han spawnado: eso lo ves en el probe scanner.</div>
+        </div>
+      </div>
+      <div id="anomTable"></div>
+      <p class="muted small" id="note"></p>
+    </section>
+
+    <section class="card" id="calibCard">
+      <div class="cardhead">
+        <div>
+          <h2>Calibración con tu wallet</h2>
+          <div class="muted small">Compara el ISK/h real de ratting de los últimos 30 días con lo que promete la mejor anomalía.</div>
+        </div>
+      </div>
+      <div id="calib"></div>
+    </section>
+
+    <section class="card" id="nearbyCard">
+      <div class="cardhead">
+        <div>
+          <h2>Sistemas cercanos</h2>
+          <div class="muted small">Ruta por stargates de 3 a 5 saltos, con la mejor anomalía para tu nave en cada sistema.</div>
+        </div>
+        <div class="filters">
+          <label class="f">Saltos
+            <select id="nearbyHops">
+              <option value="3" selected>3</option>
+              <option value="4">4</option>
+              <option value="5">5</option>
+            </select>
+          </label>
+          <label class="f">Seguridad
+            <select id="nearbySpace">
+              <option value="">todas</option>
+              <option value="high">highsec</option>
+              <option value="low">lowsec</option>
+              <option value="null">nullsec</option>
+            </select>
+          </label>
+          <label class="f">Facción
+            <select id="nearbyFaction">
+              <option value="">todas</option>
+              <option>Angel Cartel</option>
+              <option>Blood Raiders</option>
+              <option>Guristas</option>
+              <option>Sansha's Nation</option>
+              <option>Serpentis</option>
+              <option>Rogue Drones</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="muted small" id="nearbyMeta"></div>
+      <div id="nearbyTable"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>EVE Ratting Advisor · solo lectura, sin bots ni automatización.</span>
+    <a href="https://www.paypal.com/donate/?business=bohorquez00%40gmail.com&amp;currency_code=USD" target="_blank" rel="noreferrer">🍺 Invítame una cerveza por PayPal</a>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
