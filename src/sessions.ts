@@ -38,10 +38,34 @@ export interface ShipSessionStats {
   bestIskPerHour: number | null;
 }
 
+export interface AnomalyCalibration {
+  anomaly: string;
+  sessions: number;
+  hours: number;
+  realIsk: number;
+  expectedIsk: number;
+  realIskPerHour: number | null;
+  expectedIskPerHour: number | null;
+  /** real / estimado. <1 significa que el catálogo estima de más. */
+  factor: number | null;
+}
+
+export interface SessionCalibration {
+  samples: number;
+  hours: number;
+  realIsk: number;
+  expectedIsk: number;
+  realIskPerHour: number | null;
+  expectedIskPerHour: number | null;
+  factor: number | null;
+  byAnomaly: AnomalyCalibration[];
+}
+
 export interface SessionPayload {
   active: SessionView | null;
   sessions: SessionView[];
   byShip: ShipSessionStats[];
+  calibration: SessionCalibration;
 }
 
 const FILE = 'sessions.json';
@@ -237,11 +261,85 @@ export function statsByShip(sessions: SessionView[]): ShipSessionStats[] {
     );
 }
 
+/**
+ * Compara el ISK real de las sesiones con lo que estimaba el catálogo para su
+ * anomalía. Solo entran sesiones cerradas, con horas y al menos un movimiento
+ * de bounty/ESS en el journal: así no se calibra con ventanas vacías o con retraso.
+ */
+export function sessionCalibration(sessions: SessionView[]): SessionCalibration {
+  const usable = sessions.filter(
+    (s) =>
+      s.endedAt &&
+      s.durationHours > 0 &&
+      s.journalIncome !== null &&
+      s.journalEntries > 0 &&
+      s.expectedIskPerHour !== null &&
+      s.expectedIskPerHour > 0,
+  );
+
+  const map = new Map<
+    string,
+    {
+      anomaly: string;
+      sessions: number;
+      hours: number;
+      realIsk: number;
+      expectedIsk: number;
+    }
+  >();
+
+  let totalHours = 0;
+  let totalReal = 0;
+  let totalExpected = 0;
+  for (const s of usable) {
+    const expected = (s.expectedIskPerHour ?? 0) * s.durationHours;
+    const real = s.journalIncome ?? 0;
+    totalHours += s.durationHours;
+    totalReal += real;
+    totalExpected += expected;
+
+    const key = s.anomaly.toLowerCase();
+    const cur =
+      map.get(key) ??
+      { anomaly: s.anomaly, sessions: 0, hours: 0, realIsk: 0, expectedIsk: 0 };
+    cur.sessions += 1;
+    cur.hours += s.durationHours;
+    cur.realIsk += real;
+    cur.expectedIsk += expected;
+    map.set(key, cur);
+  }
+
+  const byAnomaly = [...map.values()]
+    .map((a) => ({
+      anomaly: a.anomaly,
+      sessions: a.sessions,
+      hours: Math.round(a.hours * 100) / 100,
+      realIsk: Math.round(a.realIsk),
+      expectedIsk: Math.round(a.expectedIsk),
+      realIskPerHour: a.hours > 0 ? Math.round(a.realIsk / a.hours) : null,
+      expectedIskPerHour: a.hours > 0 ? Math.round(a.expectedIsk / a.hours) : null,
+      factor: a.expectedIsk > 0 ? Math.round((a.realIsk / a.expectedIsk) * 100) / 100 : null,
+    }))
+    .sort((a, b) => b.sessions - a.sessions || b.hours - a.hours);
+
+  return {
+    samples: usable.length,
+    hours: Math.round(totalHours * 100) / 100,
+    realIsk: Math.round(totalReal),
+    expectedIsk: Math.round(totalExpected),
+    realIskPerHour: totalHours > 0 ? Math.round(totalReal / totalHours) : null,
+    expectedIskPerHour: totalHours > 0 ? Math.round(totalExpected / totalHours) : null,
+    factor: totalExpected > 0 ? Math.round((totalReal / totalExpected) * 100) / 100 : null,
+    byAnomaly,
+  };
+}
+
 export function sessionPayload(): SessionPayload {
   const sessions = listSessions();
   return {
     active: sessions.find((s) => !s.endedAt) ?? null,
     sessions,
     byShip: statsByShip(sessions),
+    calibration: sessionCalibration(sessions),
   };
 }

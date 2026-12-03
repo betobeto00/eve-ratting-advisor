@@ -31,6 +31,9 @@ eligiendo la anomalía en el probe scanner y volando.
 - **Sesiones de ratting**: empieza una sesión con la nave y la anomalía elegidas, marca
   cada tick de bounty (20 min) y termínala. Al cerrar, lee el wallet journal de esa
   ventana y calcula el ISK/h real de la sesión.
+- **Calibración del catálogo**: compara el ISK/h real de tus sesiones con el estimado
+  de cada anomalía y muestra un factor global y otro por anomalía. Así ves si el
+  catálogo está estimando de más o de menos con tu forma real de rattear.
 - **Comparador de naves**: cruza todas las naves del hangar y muestra la mejor anomalía
   compatible, el ISK/h estimado y el tiempo de cada una. Pulsa una fila para cambiar
   la nave seleccionada.
@@ -98,6 +101,10 @@ poder = poder del casco + bonus de la nave + calidad del fit
 - **El ISK/h de una sesión puede tardar.** El journal de EVE no siempre refleja el
   último tick al instante; si terminas muy rápido, la sesión puede quedar con 0 ISK
   hasta que ESI actualice. El historial guarda la ventana para que puedas comparar.
+- **El factor de calibración es una referencia.** Se calcula solo con sesiones que
+  tengan movimientos de bounty/ESS en el journal y no modifica el catálogo
+  automáticamente; sirve para que ajustes tus expectativas y para decidir si merece
+  la pena afinar las plantillas de ISK/h.
 - Los sistemas cercanos son los alcanzables por stargates; en wormholes/Pochven no hay
   ruta que recorrer y solo aparece el sistema actual. La búsqueda se limita a 60
   sistemas para no castigar la API.
@@ -109,7 +116,7 @@ poder = poder del casco + bonus de la nave + calidad del fit
 ```bash
 npm install      # solo para typecheck
 npm run check    # tsc --noEmit
-npm test         # node --test (19 tests: catálogo, fits, journal, cercanos y sesiones)
+npm test         # node --test (20 tests: catálogo, fits, journal, cercanos, sesiones y calibración)
 ```
 
 ## Privacidad

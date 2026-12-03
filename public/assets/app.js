@@ -383,6 +383,7 @@ function renderSessions(payload) {
   const active = payload?.active;
   const sessions = Array.isArray(payload?.sessions) ? payload.sessions : [];
   const byShip = Array.isArray(payload?.byShip) ? payload.byShip : [];
+  const cal = payload?.calibration;
 
   let activeHtml = '';
   if (active) {
@@ -451,6 +452,53 @@ function renderSessions(payload) {
     )
     .join('');
 
+  const calFactor = cal?.factor === null || cal?.factor === undefined ? NaN : Number(cal.factor);
+  const calCls = !Number.isFinite(calFactor)
+    ? 'b-mid'
+    : calFactor < 0.7 || calFactor > 1.4
+      ? 'b-high'
+      : calFactor >= 0.9 && calFactor <= 1.1
+        ? 'b-low'
+        : 'b-mid';
+  const calRows = (Array.isArray(cal?.byAnomaly) ? cal.byAnomaly : [])
+    .map((a) => {
+      const factor = a.factor === null || a.factor === undefined ? NaN : Number(a.factor);
+      const cls = !Number.isFinite(factor)
+        ? 'b-mid'
+        : factor < 0.7 || factor > 1.4
+          ? 'b-high'
+          : factor >= 0.9 && factor <= 1.1
+            ? 'b-low'
+            : 'b-mid';
+      return `<tr>
+        <td><div class="aname">${esc(a.anomaly)}</div><div class="sub">${a.sessions} sesión(es) · ${pct(a.hours)} h</div></td>
+        <td class="num">${a.realIskPerHour === null ? '—' : isk(a.realIskPerHour)}</td>
+        <td class="num">${a.expectedIskPerHour === null ? '—' : isk(a.expectedIskPerHour)}</td>
+        <td><span class="badge ${cls}">${a.factor === null ? '—' : pct(a.factor) + '×'}</span></td>
+      </tr>`;
+    })
+    .join('');
+  const calHint =
+    cal?.samples > 0 && Number.isFinite(calFactor)
+      ? calFactor < 0.9
+        ? 'El catálogo está estimando por encima de tus sesiones reales.'
+        : calFactor > 1.1
+          ? 'El catálogo está estimando por debajo de tus sesiones reales.'
+          : 'El catálogo está en línea con tus sesiones reales.'
+      : 'Aún no hay suficientes sesiones con journal para calibrar.';
+  const calibrationHtml = `
+    <div class="calibration">
+      <div class="k sectionlabel">Calibración del catálogo con sesiones reales</div>
+      <div class="calibstrip">
+        <div><span class="k">Factor global real / estimado</span><b><span class="badge ${calCls}">${cal?.factor === null || cal?.factor === undefined ? '—' : pct(cal.factor) + '×'}</span></b></div>
+        <div><span class="k">Muestras</span><b>${Math.round(Number(cal?.samples) || 0)} sesión(es) · ${pct(cal?.hours)} h</b></div>
+        <div><span class="k">ISK/h real</span><b>${cal?.realIskPerHour === null || cal?.realIskPerHour === undefined ? '—' : isk(cal.realIskPerHour)}</b></div>
+        <div><span class="k">ISK/h estimado</span><b>${cal?.expectedIskPerHour === null || cal?.expectedIskPerHour === undefined ? '—' : isk(cal.expectedIskPerHour)}</b></div>
+      </div>
+      <p class="muted small calnote">${esc(calHint)} Un factor &lt;1× significa que el catálogo estima de más; &gt;1× que estima de menos. Solo cuentan sesiones cerradas con movimientos de bounty/ESS en el journal.</p>
+      ${calRows ? `<div class="tablewrap"><table class="htable"><thead><tr><th>Anomalía</th><th>ISK/h real</th><th>ISK/h estimado</th><th>Factor</th></tr></thead><tbody>${calRows}</tbody></table></div>` : '<div class="empty">Termina una sesión con ticks reales para empezar a calibrar por anomalía.</div>'}
+    </div>`;
+
   $('sessionBox').innerHTML = `
     ${activeHtml}
     <div class="sessiongrid">
@@ -463,6 +511,7 @@ function renderSessions(payload) {
         ${shipRows ? `<div class="tablewrap"><table class="htable"><thead><tr><th>Nave</th><th>Sesiones</th><th>Horas</th><th>Journal</th><th>Estimado</th><th>Mejor</th></tr></thead><tbody>${shipRows}</tbody></table></div>` : '<div class="empty">Termina una sesión para comparar naves.</div>'}
       </div>
     </div>
+    ${calibrationHtml}
     <p class="muted small" style="margin:10px 0 0">El ISK/h real sale de las entradas de bounty/ESS del journal entre el inicio y el fin de la sesión. ESI puede tardar unos minutos en reflejar los últimos ticks.</p>`;
 
   if (active) {

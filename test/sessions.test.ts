@@ -11,6 +11,7 @@ const {
   activeSession,
   addTick,
   sessionPayload,
+  sessionCalibration,
   startSession,
   stopSession,
 } = await import('../src/sessions.ts');
@@ -47,6 +48,36 @@ test('inicia, marca ticks y termina una sesión con ingreso del journal', async 
   assert.equal(payload.sessions[0]?.id, stopped.id);
   assert.equal(payload.byShip[0]?.ship, 'Myrmidon');
   assert.equal(payload.byShip[0]?.journalIncome, 30_000_000);
+});
+
+test('calibra el catálogo comparando ISK real y estimado por anomalía', () => {
+  const cal = sessionCalibration([
+    {
+      id: 's1',
+      ship: 'Myrmidon',
+      system: '67Y-NR',
+      anomaly: 'Angel Forsaken Hub',
+      expectedIskPerHour: 100_000_000,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      endedAt: '2026-01-01T01:00:00.000Z',
+      ticks: ['2026-01-01T00:20:00.000Z'],
+      journalIncome: 60_000_000,
+      journalBounty: 60_000_000,
+      journalEss: 0,
+      journalEntries: 3,
+      durationHours: 1,
+      tickHours: 0.33,
+      journalIskPerHour: 60_000_000,
+      estimatedIsk: 100_000_000,
+    },
+  ]);
+
+  assert.equal(cal.samples, 1);
+  assert.equal(cal.factor, 0.6);
+  assert.equal(cal.realIskPerHour, 60_000_000);
+  assert.equal(cal.expectedIskPerHour, 100_000_000);
+  assert.equal(cal.byAnomaly[0]?.anomaly, 'Angel Forsaken Hub');
+  assert.equal(cal.byAnomaly[0]?.factor, 0.6);
 });
 
 test('no permite dos sesiones activas a la vez', () => {
