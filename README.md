@@ -152,16 +152,17 @@ Opciones investigadas para Venezuela (2026):
 No son viables para Venezuela: **Buy Me a Coffee** y **GitHub Sponsors**, porque
 pagan con Stripe Connect y Venezuela no está en la lista de Stripe.
 
-Para activar el enlace en la app, pon una URL que ya hayas probado en `.env`:
+El enlace activo de este proyecto es Ko-fi:
 
 ```env
-DONATE_URL=https://paypal.me/TU_USUARIO
+DONATE_URL=https://ko-fi.com/robertobohorquez
 DONATE_LABEL=Invítame una cerveza
 ```
 
-También sirve `https://ko-fi.com/TU_USUARIO` o `https://www.patreon.com/TU_USUARIO`.
+Para cambiar de plataforma basta editar esas dos variables en `.env` y reiniciar;
+también sirve `https://paypal.me/TU_USUARIO` o `https://www.patreon.com/TU_USUARIO`.
 Si `DONATE_URL` queda vacío, el pie no muestra ningún enlace. La cuenta PayPal del
-proyecto es `bohorquez00@gmail.com`; no publiques un botón de donación hasta probarlo
-con una donación pequeña.
+proyecto es `bohorquez00@gmail.com`; conviene probar el enlace con una donación
+pequeña antes de difundirlo.
 
 ¡Gracias! 🍺
